@@ -4,10 +4,6 @@ A small Windows GUI tool for turning raw sprite exports (single PNGs, PNG
 frame sequences, or GIFs) into clean, cropped, rescaled output — in one pass,
 with the originals swept out of the way automatically.
 
-It's a generic image/GIF batch utility. It has no knowledge of any specific
-game, engine, or wiki; it just automates a common "prep sprites for upload"
-pipeline.
-
 ## What it does
 
 For every file or folder you queue, Sprite Utility Suite will:
@@ -45,7 +41,7 @@ of guessing:
 | A `.gif` file                          | An existing animation (frames re-cropped/rescaled, timing adjustable) |
 | A **folder** containing `.png` files   | One animation's frames, in natural filename order (`frame2.png` before `frame10.png`), assembled into a GIF |
 
-So: export your GIF's frames from UndertaleModTool (or wherever) into their
+So: export your GIF's frames into their
 own folder, then drop that *folder* onto the app. Drop loose PNGs directly if
 they're standalone sprites. You can mix any number of files and folders in
 one batch — each one is processed as its own independent job.
