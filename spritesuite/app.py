@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import queue
+import shlex
+import sys
 import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
-from . import core
+from . import core, fileoptimizer
 from .config import Settings
 from .disposal import DisposalMode
 from .jobs import Job, JobStatus, JobType, build_jobs
@@ -22,12 +24,23 @@ except ImportError:
     _DND_AVAILABLE = False
 
 
+def _icon_path() -> Path:
+    """Resolve the app icon, whether run from source or a PyInstaller exe."""
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+    if hasattr(sys, "_MEIPASS"):
+        return base / "spritesuite" / "assets" / "icon.ico"
+    return Path(__file__).parent / "assets" / "icon.ico"
+
+
 class App:
     def __init__(self, root: tk.Misc) -> None:
         self.root = root
         self.root.title("Sprite Utility Suite")
         self.root.geometry("880x640")
         self.root.minsize(760, 560)
+        icon_path = _icon_path()
+        if icon_path.is_file():
+            self.root.iconbitmap(default=str(icon_path))
 
         self.settings = Settings.load()
         self.jobs: dict[str, Job] = {}
@@ -412,14 +425,29 @@ class App:
         self._worker.start()
 
     def _run_jobs_thread(self, job_list: list[Job], settings: Settings) -> None:
+        output_paths = []
         for job in job_list:
             self._msg_queue.put(("status", (str(job.source), JobStatus.RUNNING)))
             try:
                 run_job(job, settings, log=lambda m: self._msg_queue.put(("log", m)))
+                if job.status is JobStatus.DONE and job.output_path is not None:
+                    output_paths.append(job.output_path)
             except Exception:
                 pass  # status/message already captured on the job by run_job
             self._msg_queue.put(("status", (str(job.source), job.status)))
             self._msg_queue.put(("progress", 1))
+
+        if settings.run_fileoptimizer and output_paths:
+            if fileoptimizer.is_configured(settings.fileoptimizer_path):
+                extra_args = shlex.split(settings.fileoptimizer_extra_args) if settings.fileoptimizer_extra_args else None
+                try:
+                    fileoptimizer.run(settings.fileoptimizer_path, output_paths, extra_args=extra_args)
+                    self._msg_queue.put(("log", f"[Batch] optimized {len(output_paths)} file(s) with FileOptimizer"))
+                except fileoptimizer.FileOptimizerError as exc:
+                    self._msg_queue.put(("log", f"[Batch] FileOptimizer step failed (output kept as-is): {exc}"))
+            else:
+                self._msg_queue.put(("log", "[Batch] FileOptimizer not configured/found, skipping optimization"))
+
         self._msg_queue.put(("done", None))
 
     # ---------- thread-safe UI updates ----------

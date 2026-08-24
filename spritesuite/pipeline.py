@@ -4,11 +4,13 @@ run in a background thread or be unit tested headlessly.
 """
 from __future__ import annotations
 
+import os
 import shlex
+import tempfile
 from pathlib import Path
 from typing import Callable
 
-from . import core, fileoptimizer
+from . import core
 from .config import Settings
 from .disposal import DisposalMode, dispose
 from .jobs import Job, JobStatus, JobType
@@ -60,29 +62,35 @@ def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> Non
             else:
                 durations = [int(settings.frame_delay_ms)] * len(frames)
             out_path = _resolve_output_path(job, settings, ".gif")
-            core.save_gif(frames, durations, out_path, loop=fs.loop)
         else:
             out_path = _resolve_output_path(job, settings, ".png")
-            core.save_png(frames[0], out_path)
+
+        # A blank suffix (alongside original) can make out_path == job.source
+        # for SINGLE_PNG/GIF jobs. Save under a temp name first so disposing
+        # of the "original" doesn't also trash the just-written output.
+        same_as_source = job.source.is_file() and out_path.resolve() == job.source.resolve()
+        if same_as_source:
+            fd, tmp_name = tempfile.mkstemp(dir=out_path.parent, prefix=".spritesuite_tmp_", suffix=out_path.suffix)
+            os.close(fd)
+            save_path = Path(tmp_name)
+        else:
+            save_path = out_path
+
+        if is_animation:
+            core.save_gif(frames, durations, save_path, loop=fs.loop)
+        else:
+            core.save_png(frames[0], save_path)
 
         job.output_path = out_path
         log(f"[{job.display_name}] saved -> {out_path}")
-
-        if settings.run_fileoptimizer:
-            if fileoptimizer.is_configured(settings.fileoptimizer_path):
-                extra_args = shlex.split(settings.fileoptimizer_extra_args) if settings.fileoptimizer_extra_args else None
-                try:
-                    fileoptimizer.run(settings.fileoptimizer_path, [out_path], extra_args=extra_args)
-                    log(f"[{job.display_name}] optimized with FileOptimizer")
-                except fileoptimizer.FileOptimizerError as exc:
-                    log(f"[{job.display_name}] FileOptimizer step failed (output kept as-is): {exc}")
-            else:
-                log(f"[{job.display_name}] FileOptimizer not configured/found, skipping optimization")
 
         mode = DisposalMode(settings.disposal_mode)
         disposal_errors = dispose([job.source], mode)
         for err in disposal_errors:
             log(f"[{job.display_name}] {err}")
+
+        if same_as_source:
+            os.replace(save_path, out_path)
 
         job.status = JobStatus.DONE
         job.message = str(out_path)
