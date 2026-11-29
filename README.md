@@ -72,7 +72,7 @@ To rebuild the `.exe` yourself after making changes:
 
 ```bash
 pip install -r requirements-dev.txt
-pyinstaller --noconfirm --onefile --windowed --name SpriteUtilitySuite --icon spritesuite/assets/icon.ico --add-data "spritesuite/assets/icon.ico;spritesuite/assets" --collect-all tkinterdnd2 --distpath . run.py
+pyinstaller --noconfirm --onefile --windowed --name SpriteUtilitySuite --icon spritesuite/assets/icon.ico --add-data "spritesuite/assets/icon.ico;spritesuite/assets" --collect-all tkinterdnd2 --exclude-module numpy --distpath . run.py
 ```
 
 (`--distpath .` puts the exe in the repo root instead of a `dist/` subfolder. The exe, `build/` and `*.spec` are all gitignored; publish the exe as a GitHub Release asset instead of committing it.)
