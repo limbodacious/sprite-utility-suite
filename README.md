@@ -23,7 +23,7 @@ For every file or folder you queue, Sprite Utility Suite will:
 
 You can queue as many inputs as you like at once (drag-and-drop or the file
 picker), mixing PNGs, GIFs, and frame folders freely, and run them all in one
-batch. Once a job finishes, its row grows an **Adjust Speed** button — click
+batch. Once a job finishes, its row grows an **Adjust speed** link — click
 it to loop the result in a live preview and drag a slider to pick a new
 frame delay, then Save to re-time the GIF on disk. Re-running the batch
 skips anything already marked Done, so it's safe to hit Run again without
@@ -64,32 +64,31 @@ and double-click it — no Python or install step needed.
 If you'd rather run from source (e.g. to modify the code):
 
 ```bash
-pip install -r requirements.txt
-python run.py
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python run.py
 ```
 
-To rebuild the `.exe` yourself after making changes:
+To rebuild the `.exe` after making changes:
 
 ```bash
-pip install -r requirements-dev.txt
-pyinstaller --noconfirm --onefile --windowed --name SpriteUtilitySuite --icon spritesuite/assets/icon.ico --add-data "spritesuite/assets/icon.ico;spritesuite/assets" --collect-all tkinterdnd2 --exclude-module numpy --distpath . run.py
+.venv\Scripts\python build_exe.py
 ```
 
-(`--distpath .` puts the exe in the repo root instead of a `dist/` subfolder. The exe, `build/` and `*.spec` are all gitignored; publish the exe as a GitHub Release asset instead of committing it.)
+The exe lands in the repo root. It, `build/` and `*.spec` are gitignored; publish the exe as a GitHub Release asset instead of committing it.
 
 ## Development
 
 ```bash
-pip install -r requirements-dev.txt
-pytest tests/
+.venv\Scripts\python -m pytest tests/
 ```
 
 The image-processing pipeline (`spritesuite/core.py`, `jobs.py`,
 `pipeline.py`, `disposal.py`) is fully covered by headless tests that don't
-require a display. `spritesuite/app.py` is the Tkinter GUI layer.
+require a display. `spritesuite/app.py` is the Qt (PySide6) GUI layer; its look follows `DESIGN.md`.
 
 Default scale, frame delay, and GIF speed multiplier can be changed from the
-in-app **Settings > Preferences** menu, or by editing
+in-app **Settings** page, or by editing
 `%APPDATA%\SpriteUtilitySuite\config.json` directly.
 
 ## License

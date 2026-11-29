@@ -3,7 +3,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import tkinter as tk
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
 
 from PIL import Image
 
@@ -18,10 +22,9 @@ def test_speed_dialog_save_rewrites_gif_with_uniform_delay(tmp_path):
     gif_path = tmp_path / "anim.gif"
     core.save_gif(frames, [100, 150, 200], gif_path, loop=0)
 
-    root = tk.Tk()
-    root.withdraw()
+    QApplication.instance() or QApplication([])
+    dialog = SpeedAdjustDialog(None, gif_path)
     try:
-        dialog = SpeedAdjustDialog(root, gif_path)
         # GIF delays are stored in 1/100s units, so only multiples of 10ms
         # round-trip exactly - use 80 rather than an arbitrary value like 77.
         dialog._on_slider_move("80")
@@ -32,7 +35,7 @@ def test_speed_dialog_save_rewrites_gif_with_uniform_delay(tmp_path):
         fs = core.load_gif(gif_path)
         assert fs.durations_ms == [80, 80, 80]
     finally:
-        root.destroy()
+        dialog.deleteLater()
 
 
 def test_speed_dialog_cancel_leaves_gif_untouched(tmp_path):
@@ -44,17 +47,16 @@ def test_speed_dialog_cancel_leaves_gif_untouched(tmp_path):
     gif_path = tmp_path / "anim.gif"
     core.save_gif(frames, [90, 90], gif_path, loop=0)
 
-    root = tk.Tk()
-    root.withdraw()
+    QApplication.instance() or QApplication([])
+    dialog = SpeedAdjustDialog(None, gif_path)
     try:
-        dialog = SpeedAdjustDialog(root, gif_path)
         dialog._on_slider_move("500")
         dialog._close()  # cancel, not save
 
         fs = core.load_gif(gif_path)
         assert fs.durations_ms == [90, 90]
     finally:
-        root.destroy()
+        dialog.deleteLater()
 
 
 if __name__ == "__main__":

@@ -45,7 +45,7 @@ def load_png_folder(folder: Path) -> FrameSet:
         key=natural_sort_key,
     )
     if not png_paths:
-        raise ValueError(f"No PNG files found in folder: {folder}")
+        raise ValueError("No PNG files in this folder.")
     frames = [Image.open(p).convert("RGBA") for p in png_paths]
     return FrameSet(frames=frames, durations_ms=None)
 
