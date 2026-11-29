@@ -109,3 +109,8 @@ if __name__ == "__main__":
         passed += 1
         print(f"PASS {t.__name__}")
     print(f"\n{passed}/{len(tests)} tests passed")
+
+
+def test_scale_durations_never_goes_below_browser_floor():
+    # Browsers play delays of 10 ms or less at 100 ms, so 20 ms is the floor.
+    assert core.scale_durations([100, 100], 0.1) == [20, 20]

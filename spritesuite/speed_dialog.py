@@ -17,7 +17,7 @@ from PIL import Image, ImageTk
 from . import core
 
 _PREVIEW_MAX_SIDE = 320
-_DELAY_MIN = 20
+_DELAY_MIN = core.MIN_DELAY_MS
 _DELAY_MAX = 1000
 
 

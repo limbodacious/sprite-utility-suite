@@ -97,8 +97,13 @@ def resize_frames(
     return resized
 
 
+# Browsers (Firefox, Chromium) play GIF delays of 10 ms or less at 100 ms,
+# so a "faster" GIF would play slower. 20 ms is the shortest safe delay.
+MIN_DELAY_MS = 20
+
+
 def scale_durations(durations: list[int], multiplier: float) -> list[int]:
-    return [max(10, round(d * multiplier)) for d in durations]
+    return [max(MIN_DELAY_MS, round(d * multiplier)) for d in durations]
 
 
 def save_png(frame: Image.Image, path: Path) -> None:

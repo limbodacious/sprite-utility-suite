@@ -27,6 +27,16 @@ def _resolve_output_path(job: Job, settings: Settings, extension: str) -> Path:
     return parent / filename
 
 
+def _unique_path(path: Path) -> Path:
+    """Return path with _2, _3, ... added to the stem until no file has that name."""
+    n = 2
+    while True:
+        candidate = path.with_name(f"{path.stem}_{n}{path.suffix}")
+        if not candidate.exists():
+            return candidate
+        n += 1
+
+
 def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> None:
     job.status = JobStatus.RUNNING
     try:
@@ -60,7 +70,7 @@ def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> Non
             if fs.durations_ms is not None:
                 durations = core.scale_durations(fs.durations_ms, settings.speed_multiplier)
             else:
-                durations = [int(settings.frame_delay_ms)] * len(frames)
+                durations = [max(core.MIN_DELAY_MS, int(settings.frame_delay_ms))] * len(frames)
             out_path = _resolve_output_path(job, settings, ".gif")
         else:
             out_path = _resolve_output_path(job, settings, ".png")
@@ -69,6 +79,9 @@ def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> Non
         # for SINGLE_PNG/GIF jobs. Save under a temp name first so disposing
         # of the "original" doesn't also trash the just-written output.
         same_as_source = job.source.is_file() and out_path.resolve() == job.source.resolve()
+        if not same_as_source and out_path.exists():
+            out_path = _unique_path(out_path)
+            log(f"[{job.display_name}] output name taken, using {out_path.name}")
         if same_as_source:
             fd, tmp_name = tempfile.mkstemp(dir=out_path.parent, prefix=".spritesuite_tmp_", suffix=out_path.suffix)
             os.close(fd)
@@ -85,9 +98,20 @@ def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> Non
         log(f"[{job.display_name}] saved -> {out_path}")
 
         mode = DisposalMode(settings.disposal_mode)
-        disposal_errors = dispose([job.source], mode)
+        # For a frame folder, dispose of only the PNG frames this job read,
+        # never other files that happen to live there (e.g. .aseprite sources).
+        if job.job_type is JobType.PNG_FRAMES:
+            targets = [p for p in job.source.iterdir() if p.is_file() and p.suffix.lower() == ".png"]
+        else:
+            targets = [job.source]
+        disposal_errors = dispose(targets, mode)
         for err in disposal_errors:
             log(f"[{job.display_name}] {err}")
+        if job.job_type is JobType.PNG_FRAMES and mode is not DisposalMode.NONE:
+            try:
+                job.source.rmdir()  # only succeeds if the folder is now empty
+            except OSError:
+                log(f"[{job.display_name}] kept folder (it still holds non-PNG files)")
 
         if same_as_source:
             os.replace(save_path, out_path)

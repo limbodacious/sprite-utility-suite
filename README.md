@@ -57,8 +57,9 @@ works.
 
 ## Running it
 
-Double-click `SpriteUtilitySuite.exe` in the repo root — no Python or
-install step needed.
+Download `SpriteUtilitySuite.exe` from the
+[latest release](https://github.com/limbodacious/sprite-utility-suite/releases/latest)
+and double-click it — no Python or install step needed.
 
 If you'd rather run from source (e.g. to modify the code):
 
@@ -71,10 +72,10 @@ To rebuild the `.exe` yourself after making changes:
 
 ```bash
 pip install -r requirements-dev.txt
-pyinstaller --noconfirm --onefile --windowed --name SpriteUtilitySuite --collect-all tkinterdnd2 --distpath . run.py
+pyinstaller --noconfirm --onefile --windowed --name SpriteUtilitySuite --icon spritesuite/assets/icon.ico --add-data "spritesuite/assets/icon.ico;spritesuite/assets" --collect-all tkinterdnd2 --distpath . run.py
 ```
 
-(`--distpath .` puts the exe in the repo root instead of a `dist/` subfolder; `build/` and `*.spec` are gitignored leftovers you can delete afterward.)
+(`--distpath .` puts the exe in the repo root instead of a `dist/` subfolder. The exe, `build/` and `*.spec` are all gitignored; publish the exe as a GitHub Release asset instead of committing it.)
 
 ## Development
 

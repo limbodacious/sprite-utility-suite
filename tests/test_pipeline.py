@@ -133,3 +133,17 @@ if __name__ == "__main__":
         t(**kwargs)
         print(f"PASS {t.__name__}")
     print(f"\n{len(tests)}/{len(tests)} tests passed")
+
+
+def test_typed_frame_delay_below_floor_is_raised_to_20ms(tmp_path):
+    from spritesuite import core
+
+    folder = tmp_path / "fast"
+    folder.mkdir()
+    _sprite(folder / "frame1.png", (5, 5, 10, 10))
+    _sprite(folder / "frame2.png", (12, 12, 18, 18))
+
+    job = Job(source=folder, job_type=JobType.PNG_FRAMES)
+    run_job(job, Settings(frame_delay_ms=0, disposal_mode="Leave original alone"))
+
+    assert core.load_gif(job.output_path).durations_ms == [20, 20]
