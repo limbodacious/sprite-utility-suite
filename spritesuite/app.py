@@ -67,6 +67,7 @@ class App:
         self._worker: threading.Thread | None = None
 
         self._create_vars()
+        self._create_styles()
         self._build_widgets()
         self._poll_queue()
 
@@ -95,6 +96,13 @@ class App:
         self.var_run_fo = tk.BooleanVar(value=s.run_fileoptimizer)
         self.var_fo_path = tk.StringVar(value=s.fileoptimizer_path)
         self.var_disposal = tk.StringVar(value=s.disposal_mode)
+
+    def _create_styles(self) -> None:
+        style = ttk.Style(self.root)
+        style.configure("Row.TFrame", background="white")
+        style.configure("Row.TLabel", background="white")
+        style.configure("Muted.Row.TLabel", background="white", foreground=MUTED, font=("Segoe UI", 9))
+        style.configure("Run.TButton", font=("Segoe UI", 10, "bold"), padding=(self._px(16), self._px(4)))
 
     def _open_preferences(self) -> None:
         """Everything you set once and rarely touch lives here, not on the main window."""
@@ -258,7 +266,8 @@ class App:
         bottom = ttk.Frame(root, padding=(p16, p16, p16, p8))
         bottom.grid(row=3, column=0, sticky="ew")
         bottom.columnconfigure(1, weight=1)
-        self.run_button = ttk.Button(bottom, text="Run", command=self._start_run)
+        self.run_button = ttk.Button(bottom, text="Run", style="Run.TButton", default="active", command=self._start_run)
+        root.bind("<Control-Return>", lambda e: self._start_run())
         self.run_button.grid(row=0, column=0, sticky="w")
         self.progress = ttk.Progressbar(bottom, mode="determinate")
         self.progress.grid(row=0, column=1, sticky="ew", padx=(p16, 0))
@@ -321,40 +330,98 @@ class App:
         for err in errors:
             self._log(err)
         self._refresh_empty_state()
+        self._refresh_run_button()
+
+    @staticmethod
+    def _kind_text(job: Job) -> str:
+        if job.job_type is JobType.SINGLE_PNG:
+            return "Sprite"
+        if job.job_type is JobType.GIF:
+            return "GIF"
+        try:
+            n = sum(1 for p in job.source.iterdir() if p.is_file() and p.suffix.lower() == ".png")
+        except OSError:
+            n = 0
+        return f"{n} frame{'' if n == 1 else 's'}"
+
+    @staticmethod
+    def _result_text(job: Job) -> str:
+        """What the user got, e.g. '64×64, 4 frames, 12 KB'."""
+        try:
+            from PIL import Image
+
+            with Image.open(job.output_path) as im:
+                w, h = im.size
+                frames = getattr(im, "n_frames", 1)
+            kb = max(1, round(job.output_path.stat().st_size / 1024))
+        except (OSError, ValueError):
+            return job.output_path.name if job.output_path else ""
+        parts = [f"{w}×{h}"]
+        if frames > 1:
+            parts.append(f"{frames} frames")
+        parts.append(f"{kb} KB")
+        return f"{job.output_path.name}  ·  " + ", ".join(parts)
 
     def _add_row(self, job: Job) -> None:
         key = str(job.source)
-        row = ttk.Frame(self.rows_frame)
-        row.pack(fill="x", pady=1)
+        p4, p8 = self._px(4), self._px(8)
+        row = ttk.Frame(self.rows_frame, style="Row.TFrame", padding=(p8, p8 - 2))
+        row.pack(fill="x")
         row.columnconfigure(0, weight=1)
 
-        name_lbl = ttk.Label(row, text=key, anchor="w")
-        name_lbl.grid(row=0, column=0, sticky="ew", padx=(4, 2))
-        type_lbl = ttk.Label(row, text=job.job_type.value, width=18, anchor="center")
-        type_lbl.grid(row=0, column=1)
-        status_lbl = ttk.Label(
-            row, text=job.status.value, width=10, anchor="center", foreground=self._STATUS_COLORS[job.status]
+        name_lbl = ttk.Label(row, text=job.source.name, style="Row.TLabel", font=("Segoe UI", 10))
+        name_lbl.grid(row=0, column=0, sticky="w")
+        detail_lbl = ttk.Label(row, text=str(job.source.parent), style="Muted.Row.TLabel")
+        detail_lbl.grid(row=1, column=0, sticky="w")
+        ttk.Label(row, text=self._kind_text(job), style="Muted.Row.TLabel", width=10, anchor="e").grid(
+            row=0, column=1, rowspan=2, padx=(p8, p8)
         )
-        status_lbl.grid(row=0, column=2)
-        action_frame = ttk.Frame(row, width=self._px(170))
-        action_frame.grid(row=0, column=3, sticky="e", padx=(2, 4))
-        action_frame.grid_propagate(False)
-        remove_btn = ttk.Button(action_frame, text="Remove", width=8, command=lambda: self._remove_job(key))
-        remove_btn.pack(side="right")
+        status_lbl = ttk.Label(
+            row, text=job.status.value, style="Row.TLabel", width=12, anchor="w",
+            foreground=self._STATUS_COLORS[job.status],
+        )
+        status_lbl.grid(row=0, column=2, rowspan=2, padx=(p8, p8))
+        action_frame = ttk.Frame(row, style="Row.TFrame")
+        action_frame.grid(row=0, column=3, rowspan=2, sticky="e")
+        # Reserve the Adjust-speed slot on every row so columns line up.
+        action_frame.columnconfigure(0, minsize=self._px(128))
+        remove_btn = ttk.Button(action_frame, text="Remove", command=lambda: self._remove_job(key))
+        remove_btn.grid(row=0, column=1)
+        sep = ttk.Separator(self.rows_frame, orient="horizontal")
+        sep.pack(fill="x")
 
         self.job_rows[key] = {
             "frame": row,
+            "separator": sep,
             "status": status_lbl,
+            "detail": detail_lbl,
             "action_frame": action_frame,
+            "remove_button": remove_btn,
             "adjust_button": None,
         }
+
+    def _update_row_result(self, source: str, row: dict, status: JobStatus) -> None:
+        job = self.jobs.get(source)
+        if job is None:
+            return
+        if status is JobStatus.DONE and job.output_path is not None:
+            row["detail"].configure(text=self._result_text(job), style="Muted.Row.TLabel", foreground="")
+        elif status is JobStatus.ERROR:
+            message = job.message if len(job.message) <= 140 else job.message[:137] + "..."
+            row["detail"].configure(text=message, foreground=self._STATUS_COLORS[JobStatus.ERROR])
+
+    def _refresh_run_button(self) -> None:
+        n = sum(1 for j in self.jobs.values() if j.status is not JobStatus.DONE)
+        self.run_button.configure(text=f"Run {n} job{'' if n == 1 else 's'}" if n else "Run")
 
     def _remove_job(self, key: str) -> None:
         row = self.job_rows.pop(key, None)
         if row is not None:
             row["frame"].destroy()
+            row["separator"].destroy()
         self.jobs.pop(key, None)
         self._refresh_empty_state()
+        self._refresh_run_button()
 
     def _add_files(self) -> None:
         paths = filedialog.askopenfilenames(
@@ -374,11 +441,15 @@ class App:
         self._add_paths(list(paths))
 
     def _clear_jobs(self) -> None:
+        if self._worker and self._worker.is_alive():
+            return
         for row in self.job_rows.values():
             row["frame"].destroy()
+            row["separator"].destroy()
         self.job_rows.clear()
         self.jobs.clear()
         self._refresh_empty_state()
+        self._refresh_run_button()
 
     def _browse_output_folder(self) -> None:
         path = filedialog.askdirectory(title="Select output folder")
@@ -498,11 +569,14 @@ class App:
                     row = self.job_rows.get(source)
                     if row is not None:
                         row["status"].configure(text=status.value, foreground=self._STATUS_COLORS[status])
+                        self._update_row_result(source, row, status)
                         self._update_adjust_button(source, row, status)
                 elif kind == "progress":
-                    self.progress.step(payload)
+                    # step() wraps to 0 at the maximum, so set the value directly.
+                    self.progress.configure(value=min(self.progress["maximum"], self.progress["value"] + payload))
                 elif kind == "done":
                     self.run_button.configure(state="normal")
+                    self._refresh_run_button()
         except queue.Empty:
             pass
         self.root.after(100, self._poll_queue)
@@ -518,11 +592,10 @@ class App:
         if is_animated_output and row["adjust_button"] is None:
             btn = ttk.Button(
                 row["action_frame"],
-                text="Adjust Speed",
-                width=12,
+                text="Adjust speed...",
                 command=lambda p=job.output_path: self._open_speed_dialog(p),
             )
-            btn.pack(side="right", padx=(0, 4))
+            btn.grid(row=0, column=0, sticky="e", padx=(0, self._px(8)))
             row["adjust_button"] = btn
         elif not is_animated_output and row["adjust_button"] is not None:
             row["adjust_button"].destroy()
