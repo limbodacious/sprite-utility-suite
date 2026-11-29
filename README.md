@@ -87,6 +87,10 @@ The image-processing pipeline (`spritesuite/core.py`, `jobs.py`,
 `pipeline.py`, `disposal.py`) is fully covered by headless tests that don't
 require a display. `spritesuite/app.py` is the Qt (PySide6) GUI layer; its look follows `DESIGN.md`.
 
+Defaults: 200% nearest-neighbor upscale, crop empty space, 33.3 ms frame delay (30 fps; GIF
+stores delays in 10 ms steps, so it is written as 30/40/30 ms to average out exactly) and
+FileOptimizer on if it is installed (lossless: timing and visible pixels are unchanged).
+
 Default scale, frame delay, and GIF speed multiplier can be changed from the
 in-app **Settings** page, or by editing
 `%APPDATA%\SpriteUtilitySuite\config.json` directly.

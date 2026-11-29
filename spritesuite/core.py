@@ -102,6 +102,19 @@ def resize_frames(
 MIN_DELAY_MS = 20
 
 
+def frame_durations(count: int, delay_ms: float) -> list[int]:
+    """One delay per frame for a uniform frame rate. GIF stores delays in
+    10 ms steps, so 33.3 ms (30 fps) becomes 30, 40, 30, 30, 40, 30 ... which
+    averages out exactly."""
+    delay = max(MIN_DELAY_MS, delay_ms)
+    out, prev = [], 0
+    for k in range(1, count + 1):
+        t = round(k * delay / 10) * 10
+        out.append(max(MIN_DELAY_MS, t - prev))
+        prev = t
+    return out
+
+
 def scale_durations(durations: list[int], multiplier: float) -> list[int]:
     return [max(MIN_DELAY_MS, round(d * multiplier)) for d in durations]
 

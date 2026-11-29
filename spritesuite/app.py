@@ -319,11 +319,12 @@ class SpritesPage(Page):
         self.scale.setRange(1, 10000)
         self.scale.setSuffix(" %")
         self.scale.setValue(round(s.scale_percent))
-        self.delay = QSpinBox()
+        self.delay = QDoubleSpinBox()
         self.delay.setRange(core.MIN_DELAY_MS, 10000)
-        self.delay.setSingleStep(10)
+        self.delay.setDecimals(1)
+        self.delay.setSingleStep(33.3)
         self.delay.setSuffix(" ms")
-        self.delay.setValue(max(core.MIN_DELAY_MS, int(s.frame_delay_ms)))
+        self.delay.setValue(max(core.MIN_DELAY_MS, float(s.frame_delay_ms)))
         self.speed = QDoubleSpinBox()
         self.speed.setRange(0.05, 20)
         self.speed.setSingleStep(0.25)
@@ -334,7 +335,8 @@ class SpritesPage(Page):
                        QLabel("   GIF delay"), self.speed)
         self.body.addWidget(card(
             options,
-            label("Frame delay is used when a folder of PNGs becomes a GIF. "
+            label("Frame delay is used when a folder of PNGs becomes a GIF; 33.3 ms = 30 fps "
+                  "(66.7 ms = 15 fps). "
                   "GIF delay changes an existing GIF: 0.5 × plays twice as fast.", "muted")))
 
         # details (log), closed by default
@@ -537,7 +539,7 @@ class MainWindow(QMainWindow):
             scale_percent=sp.scale.value(),
             resample_method=st.resample.currentText(),
             crop_enabled=sp.crop.isChecked(),
-            frame_delay_ms=sp.delay.value(),
+            frame_delay_ms=round(sp.delay.value(), 1),
             speed_multiplier=round(sp.speed.value(), 2),
             output_mode="folder" if st.in_folder.isChecked() else "suffix",
             output_folder=st.folder.text().strip(),

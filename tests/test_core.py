@@ -114,3 +114,22 @@ if __name__ == "__main__":
 def test_scale_durations_never_goes_below_browser_floor():
     # Browsers play delays of 10 ms or less at 100 ms, so 20 ms is the floor.
     assert core.scale_durations([100, 100], 0.1) == [20, 20]
+
+
+def test_frame_durations_hit_30fps_on_average():
+    # GIF stores 1/100 s, so 33.3 ms has to alternate 30/40 to average 30 fps.
+    assert core.frame_durations(6, 33.3) == [30, 40, 30, 30, 40, 30]
+    assert sum(core.frame_durations(30, 33.3)) == 1000
+
+
+def test_frame_durations_whole_steps_and_floor():
+    assert core.frame_durations(3, 100) == [100, 100, 100]
+    assert core.frame_durations(2, 5) == [20, 20]
+
+
+def test_pixel_art_defaults():
+    from spritesuite.config import Settings
+
+    s = Settings()
+    assert s.scale_percent == 200 and s.crop_enabled and s.resample_method == "Nearest Neighbor"
+    assert s.frame_delay_ms == 33.3 and s.run_fileoptimizer

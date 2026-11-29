@@ -70,7 +70,7 @@ def run_job(job: Job, settings: Settings, log: Logger = lambda msg: None) -> Non
             if fs.durations_ms is not None:
                 durations = core.scale_durations(fs.durations_ms, settings.speed_multiplier)
             else:
-                durations = [max(core.MIN_DELAY_MS, int(settings.frame_delay_ms))] * len(frames)
+                durations = core.frame_durations(len(frames), float(settings.frame_delay_ms))
             out_path = _resolve_output_path(job, settings, ".gif")
         else:
             out_path = _resolve_output_path(job, settings, ".png")
